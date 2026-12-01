@@ -218,7 +218,8 @@
   .mlist .mcon{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mlist .mcat{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mlist .mimp{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .mlist .mrev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;margin-top:9px}
+  .mlist .mrev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:9px}
+  .btn-descartar{color:var(--red)!important;border-color:var(--line)}
   .mlist .mrev select{width:100%;min-width:0}
   .mlist .mrev .btn{justify-content:center;padding:0;min-height:36px}
   details.mfilt{flex-basis:100%;margin-top:10px}
@@ -550,7 +551,7 @@ const S={
 };
 
 /* ===== PERSISTENCIA (localStorage) ===== */
-const APP_VERSION='1.6 · 26/11/2026';
+const APP_VERSION='1.7 · 01/12/2026';
 const LS_KEY='pf_data_v3';
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}}
 function load(){
@@ -1316,8 +1317,8 @@ function lTabla(sec,base){
   const th=(k,l,n)=>`<th class="${n?'num':''}" onclick="sortBy('${k}')">${l}${S.sort.key===k?(S.sort.dir>0?' ▲':' ▼'):''}</th>`;
   const subsDisp=S.filter.cat?(ledger(sec).cats[S.filter.cat]||[]):[...new Set(base.map(e=>e.subcategoria).filter(Boolean))].sort();
   return `${nRevisar?`<div class="card" style="margin-bottom:14px;border-color:var(--c2)"><div class="flex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-      <span>${isMobile()?`⚠️ <b>${nRevisar}</b> por revisar · confirma con ✓ y la app aprende`:`⚠️ <b>${nRevisar}</b> registro(s) con categoría deducida por revisar. Al confirmar (✓), la app <b>aprende</b> la regla para futuras importaciones.`}</span>
-      <button class="btn mini" onclick="confirmarTodos('${sec}')">${isMobile()?'Confirmar todos':'Marcar todos revisados'}</button>
+      <span>${isMobile()?`⚠️ <b>${nRevisar}</b> por revisar · acepta (✓, la app aprende) o descarta`:`⚠️ <b>${nRevisar}</b> registro(s) con categoría deducida por revisar. Al confirmar (✓), la app <b>aprende</b> la regla para futuras importaciones.`}</span>
+      <span class="flex" style="gap:6px;flex-wrap:wrap"><button class="btn mini" onclick="confirmarTodos('${sec}')">${isMobile()?'Aceptar todos':'Marcar todos revisados'}</button><button class="btn mini ghost btn-descartar" onclick="descartarPendientes('${sec}')">🗑 Descartar todos</button></span>
     </div></div>`:''}
   <div class="card" style="margin-bottom:14px"><div class="row">
       <div class="field${isMobile()?' full-m':''}">${isMobile()?'':'<label>Buscar</label>'}<input id="f_buscar" type="search" value="${escH(S.filter.text)}" oninput="setFilter('text',this.value)" placeholder="${isMobile()?'🔎 Buscar concepto, categoría…':'Concepto…'}"></div>
@@ -1342,7 +1343,7 @@ function lTabla(sec,base){
           <td><select class="inl" onchange="setSub('${sec}','${e.id}',this.value)">${subs.map(s=>`<option ${s===e.subcategoria?'selected':''}>${s}</option>`).join('')}${e.subcategoria&&!subs.includes(e.subcategoria)?`<option selected>${e.subcategoria}</option>`:''}</select></td>
           <td title="${(e.concepto||'').replace(/"/g,'&quot;')}">${e.concepto||'—'}</td>
           <td class="num">${fmtEUR.format(e.importe)}</td>
-          <td style="white-space:nowrap"><button class="btn mini primary" onclick="confirmarUno('${sec}','${e.id}')" title="Confirmar y aprender">✓</button> <button class="del" onclick="delItem('${sec}','${e.id}')">✕</button></td>
+          <td style="white-space:nowrap"><button class="btn mini primary" onclick="confirmarUno('${sec}','${e.id}')" title="Confirmar y aprender">✓</button> <button class="del" onclick="delItem('${sec}','${e.id}')" title="Descartar: no registrar este movimiento">✕</button></td>
         </tr>`;
       }
       return `<tr>
@@ -1373,8 +1374,9 @@ function listaMovil(sec,rows){
       <div class="mrow sub" ${ed}><span class="mcat">${escH(cat)}</span>${porDia?'':`<span>${fmtFecha(e.fecha)}</span>`}</div>
       ${e.revisar?`<div class="mrev">
         <select class="inl" onchange="setCat('${sec}','${e.id}',this.value)">${cs.map(c=>`<option ${c===e.categoria?'selected':''}>${c}</option>`).join('')}</select>
-        <select class="inl" onchange="setSub('${sec}','${e.id}',this.value)">${subs.map(x=>`<option ${x===e.subcategoria?'selected':''}>${x}</option>`).join('')}${e.subcategoria&&!subs.includes(e.subcategoria)?`<option selected>${e.subcategoria}</option>`:''}</select>
-        <button class="btn primary" onclick="confirmarUno('${sec}','${e.id}')" title="Confirmar y aprender">✓</button>
+        <select class="inl" onchange="setSub('${sec}','${e.id}',this.value)"><option value="" ${!e.subcategoria?'selected':''}>— Subcategoría</option>${subs.map(x=>`<option ${x===e.subcategoria?'selected':''}>${x}</option>`).join('')}${e.subcategoria&&!subs.includes(e.subcategoria)?`<option selected>${e.subcategoria}</option>`:''}</select>
+        <button class="btn mini primary" onclick="confirmarUno('${sec}','${e.id}')" title="Confirmar y aprender">✓ Aceptar</button>
+        <button class="btn mini ghost btn-descartar" onclick="delItem('${sec}','${e.id}')" title="No registrar este movimiento">🗑 Descartar</button>
       </div>`:''}
     </div>`;
   });
@@ -1439,7 +1441,15 @@ function saveItem(sec){
 }
 function editItem(sec,id){S.edit={...ledger(sec).items.find(e=>e.id===id),_sec:sec};render();window.scrollTo(0,0);}
 function delEditando(sec){if(!S.edit)return;const id=S.edit.id;S.edit=null;delItem(sec,id);}
-function delItem(sec,id){borrar(()=>ledger(sec).items,id,sec==='gastos'?'Gasto eliminado':'Ingreso eliminado');}
+function delItem(sec,id){const it=ledger(sec).items.find(x=>x.id===id);borrar(()=>ledger(sec).items,id,it&&it.revisar?'Movimiento descartado':(sec==='gastos'?'Gasto eliminado':'Ingreso eliminado'));}
+// Descarta todos los importados pendientes de revisar (del periodo seleccionado), con Deshacer
+function descartarPendientes(sec){
+  const l=ledger(sec).items,quitados=[];
+  for(let i=l.length-1;i>=0;i--)if(l[i].revisar&&anioSel(l[i].fecha))quitados.unshift([i,l.splice(i,1)[0]]);
+  if(!quitados.length)return;
+  render();
+  toast(`${quitados.length} movimiento(s) descartado(s)`,()=>{const L=ledger(sec).items;quitados.forEach(([i,it])=>L.splice(Math.min(i,L.length),0,it));render();});
+}
 
 /* ===== HIPOTECA vista ===== */
 function vHipoteca(){
